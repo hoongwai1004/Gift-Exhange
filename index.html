@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎁 神秘礼物交换器</title>
+    
+    <!-- PWA & 主屏幕图标基础配置 -->
+    <meta name="theme-color" content="#c62828">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="礼物交换">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <style>
+        :root {
+            --primary: #c62828;
+            --primary-light: #ff5f52;
+            --secondary: #fbc02d;
+            --bg: #fff8e1;
+            --card-bg: #ffffff;
+            --text: #212121;
+            --text-light: #757575;
+            --success: #2e7d32;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #ffebee 0%, #fff8e1 100%);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 800px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; }
+        h1 { color: var(--primary); font-size: 2.2rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+        .subtitle { color: var(--text-light); font-size: 1.1rem; }
+
+        .input-section, .result-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+
+        .input-section h2 { margin-top: 0; color: var(--primary); border-bottom: 2px dashed var(--secondary); padding-bottom: 10px; }
+
+        .format-hint {
+            background: #fff3e0; border-left: 4px solid var(--secondary);
+            padding: 12px 15px; margin-bottom: 15px; border-radius: 5px;
+            font-size: 0.9rem; line-height: 1.6;
+        }
+        .format-hint code { background: #ffe0b2; padding: 2px 6px; border-radius: 4px; font-family: monospace; color: #e65100; }
+
+        textarea {
+            width: 100%; height: 180px; padding: 15px;
+            border: 2px solid #e0e0e0; border-radius: 10px;
+            font-size: 1rem; font-family: inherit; resize: vertical; box-sizing: border-box;
+        }
+        textarea:focus { outline: none; border-color: var(--primary-light); }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+        button {
+            flex: 1; padding: 14px 10px; font-size: 1rem; font-weight: bold;
+            border: none; border-radius: 10px; cursor: pointer;
+            transition: all 0.2s; min-width: 100px;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: white; box-shadow: 0 4px 10px rgba(198, 40, 40, 0.3); }
+        .btn-primary:active { transform: scale(0.98); }
+        .btn-secondary { background: white; color: var(--primary); border: 2px solid var(--primary); }
+        .btn-secondary:active { background: #ffebee; }
+
+        .results-section { display: none; }
+        .results-header { text-align: center; margin-bottom: 20px; }
+        .results-header h2 { color: var(--success); font-size: 1.8rem; }
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px; }
+
+        .result-card { border-top: 5px solid var(--primary); animation: fadeInUp 0.4s ease forwards; opacity: 0; }
+        .result-card.double-gift { border-top-color: var(--secondary); background: linear-gradient(135deg, #ffffff 0%, #fffde7 100%); }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+        .name { font-size: 1.3rem; font-weight: bold; }
+        .family-tag { background: #ffebee; color: var(--primary); padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
+        .star { background: var(--secondary); color: #5d4037; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(251, 192, 45, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(251, 192, 45, 0); } 100% { box-shadow: 0 0 0 0 rgba(251, 192, 45, 0); } }
+
+        .card-body p { margin: 6px 0; font-size: 0.95rem; }
+        .gift-label { font-weight: bold; color: var(--text-light); }
+        .gift-value { color: var(--primary); font-weight: bold; }
+        .error-msg { background: #ffebee; color: #c62828; padding: 15px; border-radius: 10px; border-left: 5px solid #c62828; margin-bottom: 20px; display: none; font-size: 0.95rem; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.6rem; }
+            .btn-group { flex-direction: column; }
+            button { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🎁 神秘礼物交换器 🎄</h1>
+        <p class="subtitle">公平、随机、绝不串门！✨</p>
+    </header>
+
+    <div class="input-section">
+        <h2>📝 输入参与者名单</h2>
+        <div class="format-hint">
+            <strong>格式：</strong><code>家庭号 - 名字 - 礼物号码</code><br>
+            <strong>注意：</strong>必须正好有 <strong>1人</strong> 带2份礼物（逗号隔开），其他人各1份。
+        </div>
+        
+        <textarea id="inputData" placeholder="请在此处粘贴或输入名单..."></textarea>
+        <div id="errorMsg" class="error-msg"></div>
+
+        <div class="btn-group">
+            <button class="btn-primary" onclick="startExchange()">🎲 开始交换</button>
+            <button class="btn-secondary" onclick="loadExample()">💡 示例</button>
+            <button class="btn-secondary" onclick="clearAll()">🗑️ 清除</button>
+        </div>
+    </div>
+
+    <div id="resultsSection" class="results-section">
+        <div class="results-header">
+            <h2>🎉 交换结果 🎉</h2>
+        </div>
+        <div class="btn-group" style="margin-bottom: 20px;">
+            <button class="btn-primary" onclick="startExchange()">🔄 重新交换</button>
+        </div>
+        <div id="resultsGrid" class="results-grid"></div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 🌟 核心功能：动态生成 App 图标和 PWA 配置
+    // ==========================================
+    function setupPWA() {
+        // 1. 用代码画一个红金配色的礼物盒 SVG
+        const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#c62828"/><rect x="36" y="86" width="120" height="80" rx="10" fill="#ff5f52"/><rect x="26" y="66" width="140" height="30" rx="8" fill="#ff8a80"/><rect x="81" y="66" width="30" height="100" fill="#fbc02d"/><rect x="26" y="71" width="140" height="20" fill="#fbc02d"/><path d="M96 66 C 70 40, 40 50, 81 66 Z" fill="#fbc02d"/><path d="M96 66 C 122 40, 152 50, 111 66 Z" fill="#fbc02d"/><circle cx="96" cy="66" r="10" fill="#f9a825"/></svg>`;
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = 192; canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        const svgBlob = new Blob([svgStr], {type: 'image/svg+xml;charset=utf-8'});
+        const url = URL.createObjectURL(svgBlob);
+        
+        img.onload = function() {
+            ctx.drawImage(img, 0, 0, 192, 192);
+            URL.revokeObjectURL(url);
+            const pngUrl = canvas.toDataURL('image/png'); // 生成高清 PNG
+            
+            // 2. 设置 iOS 主屏幕图标 (apple-touch-icon)
+            let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+            if (!appleIcon) { appleIcon = document.createElement('link'); appleIcon.rel = 'apple-touch-icon'; document.head.appendChild(appleIcon); }
+            appleIcon.href = pngUrl;
+
+            // 3. 设置浏览器标签页图标 (favicon)
+            let favicon = document.querySelector('link[rel="icon"]');
+            if (!favicon) { favicon = document.createElement('link'); favicon.rel = 'icon'; favicon.type = 'image/png'; document.head.appendChild(favicon); }
+            favicon.href = pngUrl;
+            
+            // 4. 动态生成 Android 的 manifest.json (用于添加到主屏幕)
+            const manifest = {
+                "name": "神秘礼物交换器",
+                "short_name": "礼物交换",
+                "start_url": ".",
+                "display": "standalone", // 全屏显示，像原生 App 一样
+                "background_color": "#fff8e1",
+                "theme_color": "#c62828",
+                "icons": [ { "src": pngUrl, "sizes": "192x192", "type": "image/png" } ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+            const manifestUrl = URL.createObjectURL(manifestBlob);
+            
+            let manifestLink = document.querySelector('link[rel="manifest"]');
+            if (!manifestLink) { manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; document.head.appendChild(manifestLink); }
+            manifestLink.href = manifestUrl;
+        };
+        img.src = url;
+    }
+    // 页面加载时立即执行
+    setupPWA();
+
+    // ==========================================
+    // 业务逻辑：礼物交换
+    // ==========================================
+    function loadExample() {
+        document.getElementById('inputData').value = `1 - 张三 - 101\n1 - 张太太 - 102\n2 - 李四 - 103, 104\n3 - 王五 - 105\n3 - 王六 - 106\n4 - 赵七 - 107`;
+    }
+
+    function clearAll() {
+        document.getElementById('inputData').value = '';
+        document.getElementById('resultsGrid').innerHTML = '';
+        document.getElementById('resultsSection').style.display = 'none';
+        hideError();
+    }
+
+    function showError(msg) {
+        const errorDiv = document.getElementById('errorMsg');
+        errorDiv.innerText = "❌ " + msg;
+        errorDiv.style.display = 'block';
+    }
+
+    function hideError() { document.getElementById('errorMsg').style.display = 'none'; }
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function distributeGifts(participants) {
+        let giftPool = [];
+        participants.forEach(p => p.gifts.forEach(g => giftPool.push({ id: g, family: p.family })));
+        
+        for (let attempt = 0; attempt < 10000; attempt++) {
+            shuffleArray(giftPool);
+            let valid = true, result = [], giftIdx = 0;
+            for (let p of participants) {
+                let myGifts = [];
+                for (let i = 0; i < p.gifts.length; i++) {
+                    let g = giftPool[giftIdx++];
+                    if (g.family === p.family) { valid = false; break; }
+                    myGifts.push(g.id);
+                }
+                if (!valid) break;
+                result.push(myGifts);
+            }
+            if (valid) return result;
+        }
+        return null;
+    }
+
+    function startExchange() {
+        hideError();
+        document.getElementById('resultsSection').style.display = 'none';
+        const inputText = document.getElementById('inputData').value;
+        if (!inputText.trim()) { showError("输入不能为空！"); return; }
+
+        let lines = inputText.split('\n').map(l => l.trim()).filter(l => l);
+        let participants = [];
+
+        for (let line of lines) {
+            let parts = line.split(/[-—–]/).map(p => p.trim());
+            if (parts.length !== 3) { showError(`格式错误：【${line}】\n必须是：家庭号 - 名字 - 礼物号`); return; }
+            let gifts = parts[2].split(/[,，]/).map(g => g.trim()).filter(g => g);
+            if (gifts.length === 0 || gifts.length > 2) { showError(`【${parts[1]}】礼物数量错误，只能带1或2份。`); return; }
+            participants.push({ family: parts[0], name: parts[1], gifts: gifts });
+        }
+
+        let totalP = participants.length;
+        let totalG = participants.reduce((sum, p) => sum + p.gifts.length, 0);
+        let doubleGivers = participants.filter(p => p.gifts.length === 2);
+
+        if (totalG !== totalP + 1) { showError(`礼物总数错误！必须正好有1人带2份（总礼物=总人数+1）。`); return; }
+        if (doubleGivers.length !== 1) { showError(`带2份礼物的人数错误！必须正好有1人带2份。`); return; }
+
+        let result = distributeGifts(participants);
+        if (!result) { showError("无法完成交换！某家庭人数过多导致无解，请调整名单。"); return; }
+
+        renderResults(participants, result);
+    }
+
+    function renderResults(participants, result) {
+        const grid = document.getElementById('resultsGrid');
+        grid.innerHTML = '';
+        participants.forEach((p, index) => {
+            const isDouble = p.gifts.length === 2;
+            const card = document.createElement('div');
+            card.className = `result-card ${isDouble ? 'double-gift' : ''}`;
+            card.style.animationDelay = `${index * 0.05}s`;
+            card.innerHTML = `
+                <div class="card-header">
+                    <span class="family-tag">家庭 ${p.family}</span>
+                    <span class="name">${p.name}</span>
+                    ${isDouble ? '<span class="star">🌟 幸运星</span>' : ''}
+                </div>
+                <div class="card-body">
+                    <p><span class="gift-label">带去：</span> <span class="gift-value">${p.gifts.join(', ')}</span></p>
+                    <p><span class="gift-label">收到：</span> <span class="gift-value">${result[index].join(', ')}</span></p>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+        document.getElementById('resultsSection').style.display = 'block';
+        document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
