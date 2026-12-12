@@ -70,6 +70,7 @@
         }
         .btn-primary { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: white; box-shadow: 0 4px 10px rgba(198, 40, 40, 0.3); }
         .btn-primary:active { transform: scale(0.98); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
         .btn-secondary { background: white; color: var(--primary); border: 2px solid var(--primary); }
         .btn-secondary:active { background: #ffebee; }
 
@@ -94,6 +95,38 @@
         .gift-value { color: var(--primary); font-weight: bold; }
         .error-msg { background: #ffebee; color: #c62828; padding: 15px; border-radius: 10px; border-left: 5px solid #c62828; margin-bottom: 20px; display: none; font-size: 0.95rem; }
 
+        /* 洗牌动画样式 */
+        .shuffling-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 248, 225, 0.95);
+            z-index: 1000;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .shuffling-overlay.active { display: flex; }
+        .shuffle-icons {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            animation: bounce 0.6s infinite alternate;
+        }
+        .shuffle-text {
+            font-size: 1.5rem;
+            color: var(--primary);
+            font-weight: bold;
+            animation: blink 1s infinite;
+        }
+        @keyframes bounce {
+            from { transform: translateY(0) rotate(0deg); }
+            to { transform: translateY(-20px) rotate(10deg); }
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
         @media (max-width: 600px) {
             h1 { font-size: 1.6rem; }
             .btn-group { flex-direction: column; }
@@ -103,10 +136,16 @@
 </head>
 <body>
 
+<!-- 洗牌动画遮罩 -->
+<div id="shufflingOverlay" class="shuffling-overlay">
+    <div class="shuffle-icons">🎁 🎲 🎁</div>
+    <div class="shuffle-text">正在随机洗牌中...</div>
+</div>
+
 <div class="container">
     <header>
         <h1>🎁 神秘礼物交换器 🎄</h1>
-        <p class="subtitle">公平、随机、绝不串门！✨</p>
+        <p class="subtitle">真随机、绝不串门、惊喜满满！✨</p>
     </header>
 
     <div class="input-section">
@@ -120,7 +159,7 @@
         <div id="errorMsg" class="error-msg"></div>
 
         <div class="btn-group">
-            <button class="btn-primary" onclick="startExchange()">🎲 开始交换</button>
+            <button id="startBtn" class="btn-primary" onclick="startExchange()">🎲 开始随机交换</button>
             <button class="btn-secondary" onclick="loadExample()">💡 示例</button>
             <button class="btn-secondary" onclick="clearAll()">🗑️ 清除</button>
         </div>
@@ -128,10 +167,11 @@
 
     <div id="resultsSection" class="results-section">
         <div class="results-header">
-            <h2>🎉 交换结果 🎉</h2>
+            <h2>🎉 交换结果出炉 🎉</h2>
+            <p>每次点击“重新交换”都会彻底重新洗牌！</p>
         </div>
         <div class="btn-group" style="margin-bottom: 20px;">
-            <button class="btn-primary" onclick="startExchange()">🔄 重新交换</button>
+            <button id="reshuffleBtn" class="btn-primary" onclick="startExchange()">🔄 重新随机交换</button>
         </div>
         <div id="resultsGrid" class="results-grid"></div>
     </div>
@@ -142,51 +182,36 @@
     // 🌟 核心功能：动态生成 App 图标和 PWA 配置
     // ==========================================
     function setupPWA() {
-        // 1. 用代码画一个红金配色的礼物盒 SVG
         const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#c62828"/><rect x="36" y="86" width="120" height="80" rx="10" fill="#ff5f52"/><rect x="26" y="66" width="140" height="30" rx="8" fill="#ff8a80"/><rect x="81" y="66" width="30" height="100" fill="#fbc02d"/><rect x="26" y="71" width="140" height="20" fill="#fbc02d"/><path d="M96 66 C 70 40, 40 50, 81 66 Z" fill="#fbc02d"/><path d="M96 66 C 122 40, 152 50, 111 66 Z" fill="#fbc02d"/><circle cx="96" cy="66" r="10" fill="#f9a825"/></svg>`;
-        
         const canvas = document.createElement('canvas');
         canvas.width = 192; canvas.height = 192;
         const ctx = canvas.getContext('2d');
         const img = new Image();
         const svgBlob = new Blob([svgStr], {type: 'image/svg+xml;charset=utf-8'});
         const url = URL.createObjectURL(svgBlob);
-        
         img.onload = function() {
             ctx.drawImage(img, 0, 0, 192, 192);
             URL.revokeObjectURL(url);
-            const pngUrl = canvas.toDataURL('image/png'); // 生成高清 PNG
-            
-            // 2. 设置 iOS 主屏幕图标 (apple-touch-icon)
+            const pngUrl = canvas.toDataURL('image/png');
             let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
             if (!appleIcon) { appleIcon = document.createElement('link'); appleIcon.rel = 'apple-touch-icon'; document.head.appendChild(appleIcon); }
             appleIcon.href = pngUrl;
-
-            // 3. 设置浏览器标签页图标 (favicon)
             let favicon = document.querySelector('link[rel="icon"]');
             if (!favicon) { favicon = document.createElement('link'); favicon.rel = 'icon'; favicon.type = 'image/png'; document.head.appendChild(favicon); }
             favicon.href = pngUrl;
-            
-            // 4. 动态生成 Android 的 manifest.json (用于添加到主屏幕)
             const manifest = {
-                "name": "神秘礼物交换器",
-                "short_name": "礼物交换",
-                "start_url": ".",
-                "display": "standalone", // 全屏显示，像原生 App 一样
-                "background_color": "#fff8e1",
-                "theme_color": "#c62828",
+                "name": "神秘礼物交换器", "short_name": "礼物交换", "start_url": ".",
+                "display": "standalone", "background_color": "#fff8e1", "theme_color": "#c62828",
                 "icons": [ { "src": pngUrl, "sizes": "192x192", "type": "image/png" } ]
             };
             const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
             const manifestUrl = URL.createObjectURL(manifestBlob);
-            
             let manifestLink = document.querySelector('link[rel="manifest"]');
             if (!manifestLink) { manifestLink = document.createElement('link'); manifestLink.rel = 'manifest'; document.head.appendChild(manifestLink); }
             manifestLink.href = manifestUrl;
         };
         img.src = url;
     }
-    // 页面加载时立即执行
     setupPWA();
 
     // ==========================================
@@ -211,38 +236,72 @@
 
     function hideError() { document.getElementById('errorMsg').style.display = 'none'; }
 
-    function shuffleArray(array) {
+    // 深度随机洗牌算法 (Fisher-Yates)
+    function deepShuffle(array) {
         for (let i = array.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [array[i], array[j]] = [array[j], array[i]];
         }
+        return array;
     }
 
+    // 🌟 核心随机分配算法 (带幸运星优化)
     function distributeGifts(participants) {
-        let giftPool = [];
-        participants.forEach(p => p.gifts.forEach(g => giftPool.push({ id: g, family: p.family })));
-        
+        let allGifts = [];
+        participants.forEach(p => p.gifts.forEach(g => allGifts.push({ id: g, fromFamily: p.family })));
+
+        // 增加最大尝试次数，确保在复杂情况下也能找到解
         for (let attempt = 0; attempt < 10000; attempt++) {
-            shuffleArray(giftPool);
-            let valid = true, result = [], giftIdx = 0;
+            // 每次尝试都彻底重新打乱礼物池
+            let pool = deepShuffle([...allGifts]);
+            
+            let valid = true;
+            let tempResult = [];
+            let idx = 0;
+            let starGiftFamilies = new Set(); // 用于记录幸运星收到的礼物来源家庭
+
             for (let p of participants) {
                 let myGifts = [];
+                let isStar = p.gifts.length === 2;
+
                 for (let i = 0; i < p.gifts.length; i++) {
-                    let g = giftPool[giftIdx++];
-                    if (g.family === p.family) { valid = false; break; }
+                    let g = pool[idx++];
+                    
+                    // 规则1：绝对不能是自己家庭的
+                    if (g.fromFamily === p.family) {
+                        valid = false;
+                        break;
+                    }
+
+                    // 规则2 (幸运星优化)：如果带2份，尽量让这2份来自不同的家庭
+                    if (isStar) {
+                        if (i === 0) {
+                            starGiftFamilies.add(g.fromFamily);
+                        } else {
+                            // 如果第二份和第一份来自同家庭，视为“不够完美”，触发重试
+                            if (starGiftFamilies.has(g.fromFamily)) {
+                                valid = false;
+                                break;
+                            }
+                        }
+                    }
+
                     myGifts.push(g.id);
                 }
                 if (!valid) break;
-                result.push(myGifts);
+                tempResult.push(myGifts);
             }
-            if (valid) return result;
+
+            if (valid) return tempResult;
         }
         return null;
     }
 
-    function startExchange() {
+    // 开始交换主逻辑 (带洗牌动画)
+    async function startExchange() {
         hideError();
         document.getElementById('resultsSection').style.display = 'none';
+        
         const inputText = document.getElementById('inputData').value;
         if (!inputText.trim()) { showError("输入不能为空！"); return; }
 
@@ -264,7 +323,24 @@
         if (totalG !== totalP + 1) { showError(`礼物总数错误！必须正好有1人带2份（总礼物=总人数+1）。`); return; }
         if (doubleGivers.length !== 1) { showError(`带2份礼物的人数错误！必须正好有1人带2份。`); return; }
 
+        // 🎲 显示洗牌动画，禁用按钮
+        const startBtn = document.getElementById('startBtn');
+        const reshuffleBtn = document.getElementById('reshuffleBtn');
+        startBtn.disabled = true;
+        reshuffleBtn.disabled = true;
+        document.getElementById('shufflingOverlay').classList.add('active');
+
+        // 模拟洗牌时间 (1.5秒)，让随机过程有仪式感
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
+        // 执行分配
         let result = distributeGifts(participants);
+
+        // 隐藏动画，恢复按钮
+        document.getElementById('shufflingOverlay').classList.remove('active');
+        startBtn.disabled = false;
+        reshuffleBtn.disabled = false;
+
         if (!result) { showError("无法完成交换！某家庭人数过多导致无解，请调整名单。"); return; }
 
         renderResults(participants, result);
